@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Siddharth Group Vavol</title>
+    <!-- Prevent indexing of admin page -->
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><polygon points=%2250,8 88,30 88,74 50,96 12,74 12,30%22 stroke=%22%23c5a059%22 stroke-width=%226%22 fill=%22none%22/><path d=%22M32 36 H68 C72 36, 72 48, 68 48 H32 C28 48, 28 60, 32 60 H68 V72 H50%22 stroke=%22%23c5a059%22 stroke-width=%228%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 fill=%22none%22/></svg>">
+    <link rel="stylesheet" href="css/style.css">
+    <!-- SheetJS library for native Excel exports -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        /* Admin Page Specific CSS overrides */
+        .admin-page-body {
+            background-color: var(--bg-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding-top: 6rem;
+        }
+
+        /* Lock Screen Styles */
+        .lockscreen-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2500;
+        }
+        .lockscreen-card {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--card-border);
+            border-radius: var(--border-radius-lg);
+            padding: 3rem;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            text-align: center;
+        }
+        .lockscreen-icon {
+            font-size: 3rem;
+            color: var(--accent-gold);
+            margin-bottom: 1.5rem;
+            display: inline-block;
+        }
+        .lockscreen-title {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .lockscreen-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+        }
+        .passcode-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+        .passcode-field {
+            text-align: center;
+            letter-spacing: 6px;
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+        .passcode-error {
+            color: #e53e3e;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: none;
+            margin-top: 0.5rem;
+        }
+        
+        /* Dashboard Container */
+        .admin-dashboard-container {
+            flex: 1;
+            padding: 2.5rem 0 5rem;
+        }
+        .admin-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+        .admin-title-group h1 {
+            font-size: 2rem;
+            margin-bottom: 0.25rem;
+        }
+        .admin-title-group p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* Metrics grid */
+        .admin-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+        .metric-card {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--card-border);
+            border-radius: var(--border-radius-md);
+            padding: 1.75rem;
+            position: relative;
+            overflow: hidden;
+            transition: border-color var(--transition-fast);
+        }
+        .metric-card:hover {
+            border-color: var(--accent-gold);
+        }
+        .metric-label {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+        .metric-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.25rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1;
+        }
+        .metric-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 4px;
+            width: 100%;
+            background-color: var(--text-muted);
+        }
+        .metric-total::after { background-color: var(--text-secondary); }
+        .metric-elite::after { background-color: #e5c583; }
+        .metric-skyline::after { background-color: var(--accent-gold); }
+        .metric-heights::after { background-color: #63b3ed; }
+        .metric-vaikunth::after { background-color: #9f7aea; }
+
+        /* Controls Panel */
+        .admin-controls-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+        .admin-action-btn-group {
+            display: flex;
+            gap: 1rem;
+        }
+
+        /* Responsive Table styling */
+        .admin-table-card {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--card-border);
+            border-radius: var(--border-radius-lg);
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .admin-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        .admin-table th, .admin-table td {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--navbar-border);
+        }
+        .admin-table th {
+            background-color: var(--bg-tertiary);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+        .admin-table tr:last-child td {
+            border-bottom: none;
+        }
+        .admin-table tr:hover td {
+            background-color: rgba(255,255,255,0.02);
+        }
+        body.light-theme .admin-table tr:hover td {
+            background-color: rgba(0,0,0,0.01);
+        }
+
+        /* Custom badge styles */
+        .admin-badge {
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.25rem 0.6rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .badge-general { background-color: var(--input-bg); color: var(--text-secondary); border: 1px solid var(--input-border); }
+        .badge-elite { background-color: rgba(229, 197, 131, 0.15); color: #e5c583; border: 1px solid rgba(229, 197, 131, 0.3); }
+        .badge-skyline { background-color: var(--accent-gold-light); color: var(--accent-gold); border: 1px solid var(--card-border); }
+        .badge-heights { background-color: rgba(99, 179, 237, 0.15); color: #63b3ed; border: 1px solid rgba(99, 179, 237, 0.3); }
+        .badge-vaikunth { background-color: rgba(159, 122, 234, 0.15); color: #9f7aea; border: 1px solid rgba(159, 122, 234, 0.3); }
+
+        .admin-link {
+            color: var(--accent-gold);
+            text-decoration: underline;
+        }
+        .admin-link:hover {
+            color: var(--accent-gold-hover);
+        }
+
+        /* Message preview column logic */
+        .msg-column {
+            max-width: 250px;
+        }
+        .msg-preview {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            position: relative;
+            max-width: 100%;
+            transition: all var(--transition-fast);
+        }
+        .msg-preview.expanded {
+            white-space: normal;
+            word-break: break-word;
+        }
+        .msg-preview::after {
+            content: ' 🔍';
+            font-size: 0.7rem;
+            opacity: 0.5;
+        }
+        .msg-preview.expanded::after {
+            content: ' ❌';
+        }
+
+        /* Actions styling */
+        .admin-delete-row-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1.5rem;
+            line-height: 1;
+            padding: 0.25rem 0.5rem;
+            border-radius: 50%;
+            transition: all var(--transition-fast);
+        }
+        .admin-delete-row-btn:hover {
+            color: #e53e3e;
+            background-color: rgba(229, 62, 62, 0.1);
+        }
+
+        /* Shake animation for incorrect passcode */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .shake {
+            animation: shake 0.4s ease;
+            border-color: #e53e3e !important;
+            box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15) !important;
+        }
+
+        /* Breakpoints responsive overrides */
+        @media (max-width: 992px) {
+            .admin-metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (max-width: 576px) {
+            .admin-metrics-grid {
+                grid-template-columns: 1fr;
+            }
+            .admin-header-row {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .admin-controls-panel {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .admin-action-btn-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body class="admin-page-body">
+
+    <!-- Header Navigation -->
+    <header class="header scrolled" id="header">
+        <div class="container nav-wrapper">
+            <a href="index.html" class="logo-container" id="navLogo">
+                <svg class="logo-svg" viewBox="0 0 100 100" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="50,8 88,30 88,74 50,96 12,74 12,30" stroke="var(--accent-gold)" stroke-width="6" stroke-linejoin="round"/>
+                    <path d="M32 36 H68 C72 36, 72 48, 68 48 H32 C28 48, 28 60, 32 60 H68 V72 H50" stroke="var(--accent-gold)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <div class="logo-text">
+                    <span class="logo-title">Siddharth</span>
+                    <span class="logo-subtitle">Group</span>
+                </div>
+            </a>
+            
+            <nav class="desktop-nav">
+                <ul class="nav-list">
+                    <li><a href="index.html" class="nav-link" id="navHome">Home</a></li>
+                    <li><a href="about.html" class="nav-link" id="navAbout">About Us</a></li>
+                    <li><a href="projects.html" class="nav-link" id="navProjects">Projects</a></li>
+                    <li><a href="contact.html" class="nav-link" id="navContact">Contact Us</a></li>
+                </ul>
+                <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+                    <svg class="moon-icon" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
+                    </svg>
+                    <svg class="sun-icon" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                        <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"></path>
+                    </svg>
+                </button>
+            </nav>
+
+            <button class="hamburger" id="hamburger" aria-label="Toggle mobile navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Drawer Menu -->
+    <div class="mobile-nav-menu" id="mobileNav">
+        <div class="mobile-nav-header">
+            <div class="logo-container">
+                <svg class="logo-svg" viewBox="0 0 100 100" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="50,8 88,30 88,74 50,96 12,74 12,30" stroke="var(--accent-gold)" stroke-width="6" stroke-linejoin="round"/>
+                    <path d="M32 36 H68 C72 36, 72 48, 68 48 H32 C28 48, 28 60, 32 60 H68 V72 H50" stroke="var(--accent-gold)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <div class="logo-text">
+                    <span class="logo-title">Siddharth</span>
+                    <span class="logo-subtitle">Group</span>
+                </div>
+            </div>
+            <button class="mobile-nav-close" id="mobileClose">&times;</button>
+        </div>
+        <ul class="mobile-nav-list">
+            <li><a href="index.html" class="mobile-nav-link">Home</a></li>
+            <li><a href="about.html" class="mobile-nav-link">About Us</a></li>
+            <li><a href="projects.html" class="mobile-nav-link">Projects</a></li>
+            <li><a href="contact.html" class="mobile-nav-link">Contact Us</a></li>
+        </ul>
+        <div class="mobile-nav-footer">
+            <p>© 2026 Siddharth Group. All Rights Reserved.</p>
+        </div>
+    </div>
+    <div class="nav-overlay" id="navOverlay"></div>
+
+    <!-- Passcode Lock Screen Overlay -->
+    <div class="lockscreen-overlay" id="lockScreen">
+        <div class="lockscreen-card">
+            <span class="lockscreen-icon">🔒</span>
+            <h2 class="lockscreen-title">Administrator Portal</h2>
+            <p class="lockscreen-desc">Please enter the security passcode to access client inquiries.</p>
+            
+            <form class="passcode-form" id="passcodeForm" autocomplete="off">
+                <div class="form-group">
+                    <input type="password" id="passcodeField" class="form-input passcode-field" placeholder="••••" maxlength="32" required autofocus>
+                    <span class="form-error-msg" id="passcodeError" style="display:none; text-align: center; margin-top: 0.5rem;">Incorrect passcode. Please try again.</span>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Unlock Dashboard</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard Main Panel -->
+    <main class="admin-dashboard-container" id="adminDashboard" style="display: block;">
+        <div class="container">
+            
+            <!-- Header Row -->
+            <div class="admin-header-row">
+                <div class="admin-title-group">
+                    <h1>Inquiry Database</h1>
+                    <p>Manage and export properties leads submitted from the contact form.</p>
+                </div>
+                <div style="display: flex; gap: 1rem; align-items: center;">
+                    <button class="btn btn-outline" id="toggleDbSettingsBtn" style="padding: 0.6rem 1.25rem; font-size: 0.85rem;">⚙️ Connection Settings</button>
+                    <button class="btn btn-gold-outline" id="adminLogOutBtn" style="padding: 0.6rem 1.25rem; font-size: 0.85rem;">Sign Out</button>
+                </div>
+            </div>
+
+            <!-- Google Sheets Integration Info / Setup Panel -->
+            <div class="admin-table-card" id="dbSetupPanel" style="margin-bottom: 2rem; padding: 1.5rem; border-color: var(--accent-gold); display: none;">
+                <h3 style="font-size: 1.1rem; color: var(--accent-gold); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                    🌐 Shared Multi-Device Database Setup (Google Sheets)
+                </h3>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.4;">
+                    To collect and view inquiries across <strong>different devices</strong> in real-time, connect this website to a free Google Sheets database. 
+                    Follow the instructions below to get your <strong>Google Apps Script Web App URL</strong>.
+                </p>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+                    <div style="flex: 1; min-width: 300px;">
+                        <label for="appsScriptUrlField" class="form-label" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">Google Web App URL</label>
+                        <input type="url" id="appsScriptUrlField" class="form-input" style="height: 42px; font-size: 0.85rem;" placeholder="https://script.google.com/macros/s/.../exec">
+                    </div>
+                    <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem;">
+                        <button class="btn btn-primary" id="saveDbUrlBtn" style="padding: 0.6rem 1.25rem; font-size: 0.85rem;">Save & Sync</button>
+                        <button class="btn btn-outline" id="viewInstructionsBtn" style="padding: 0.6rem 1.25rem; font-size: 0.85rem;">View Setup Guide</button>
+                    </div>
+                </div>
+                
+                <!-- Setup Guide Instructions Modal/Box -->
+                <div id="setupGuideBox" style="display: none; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--card-border); font-size: 0.85rem; line-height: 1.5;">
+                    <h4 style="margin-bottom: 0.75rem; color: var(--text-primary);">Step-by-Step Setup Guide:</h4>
+                    <ol style="margin-left: 1.25rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                        <li>Open <a href="https://sheet.new" target="_blank" rel="noopener noreferrer" style="color: var(--accent-gold); text-decoration: underline;">sheet.new</a> to create a new Google Sheet.</li>
+                        <li>In the menu, go to <strong>Extensions &gt; Apps Script</strong>.</li>
+                        <li>Delete any code in the editor, copy the <strong>Apps Script Code</strong> below, and paste it in.</li>
+                        <li>Click the <strong>Save</strong> (floppy disk) icon, then click <strong>Deploy &gt; New deployment</strong>.</li>
+                        <li>Select type <strong>Web app</strong> (gear icon), set <i>Execute as:</i> <strong>Me</strong> and <i>Who has access:</i> <strong>Anyone</strong>.</li>
+                        <li>Click <strong>Deploy</strong>, authorize permissions, and copy the generated <strong>Web app URL</strong>.</li>
+                        <li>Paste it into the field above and click <strong>Save & Sync</strong>.</li>
+                    </ol>
+                    <h4 style="margin-bottom: 0.5rem; color: var(--text-primary);">Apps Script Code to Copy:</h4>
+                    <textarea readonly style="width: 100%; height: 150px; background-color: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--card-border); border-radius: var(--border-radius-md); padding: 0.75rem; font-family: monospace; font-size: 0.75rem;" id="scriptCodeTextarea"></textarea>
+                </div>
+            </div>
+
+            <!-- Metrics Statistics Grid -->
+            <div class="admin-metrics-grid">
+                <div class="metric-card metric-total">
+                    <span class="metric-label">Total Inquiries</span>
+                    <span class="metric-value" id="adminTotalCount">0</span>
+                </div>
+                <div class="metric-card metric-elite">
+                    <span class="metric-label">Siddharth Elite</span>
+                    <span class="metric-value" id="adminEliteCount">0</span>
+                </div>
+                <div class="metric-card metric-skyline">
+                    <span class="metric-label">Siddharth Skyline</span>
+                    <span class="metric-value" id="adminSkylineCount">0</span>
+                </div>
+                <div class="metric-card metric-heights">
+                    <span class="metric-label">Siddharth Heights</span>
+                    <span class="metric-value" id="adminHeightsCount">0</span>
+                </div>
+                <div class="metric-card metric-vaikunth">
+                    <span class="metric-label">Siddharth Vaikunth</span>
+                    <span class="metric-value" id="adminVaikunthCount">0</span>
+                </div>
+            </div>
+
+            <!-- Action controls panel -->
+            <div class="admin-controls-panel">
+                <button class="btn btn-primary" id="exportExcelBtn">
+                    📊 Export to Excel (.xlsx)
+                </button>
+                
+                <div class="admin-action-btn-group">
+                    <button class="btn btn-gold-outline" id="loadDemoDataBtn" style="padding: 0.6rem 1.2rem; font-size: 0.85rem;">
+                        🔄 Load Demo Data
+                    </button>
+                    <button class="btn btn-outline" id="clearAllDataBtn" style="padding: 0.6rem 1.2rem; font-size: 0.85rem; border-color: #e53e3e; color: #e53e3e;">
+                        ⚠️ Clear Database
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inquiries Data Table Card -->
+            <div class="admin-table-card">
+                <div class="table-responsive">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">Date</th>
+                                <th style="width: 15%;">Name</th>
+                                <th style="width: 18%;">Email</th>
+                                <th style="width: 15%;">Phone</th>
+                                <th style="width: 10%;">Project</th>
+                                <th style="width: 22%;">Message Preview</th>
+                                <th style="width: 5%;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inquiriesTableBody">
+                            <!-- Filled dynamically by JS -->
+                            <tr>
+                                <td colspan="7" style="text-align:center; color: var(--text-muted); padding: 2.5rem;">Loading database...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Main JavaScript File -->
+    <script src="js/main.js"></script>
+</body>
+</html>
